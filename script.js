@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import * as BRAND from './brand.js?v=20261201a'; // ?v= makes the browser load fresh copies after an update
-import { I18N } from './i18n.js?v=20261201a';
+import * as BRAND from './brand.js?v=20261201b'; // ?v= makes the browser load fresh copies after an update
+import { I18N } from './i18n.js?v=20261201b';
 
 /* =========================================================
    State
@@ -363,6 +363,10 @@ const canvas = document.getElementById('canvas');
 const stageEl = document.getElementById('stage');
 const emptyEl = document.getElementById('empty');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, stencil: true });
+// tablets: a lighter canvas, and if the graphics memory is lost the picture is rebuilt instead of staying blank
+const TOUCH = navigator.maxTouchPoints > 1 && matchMedia('(pointer: coarse)').matches;
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); }, false);
+canvas.addEventListener('webglcontextrestored', () => { resize(); rebuild(); }, false);
 const scene = new THREE.Scene();
 const FOV = 35;
 const camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.05, 400);
@@ -399,7 +403,7 @@ function resize() {
   const aw = stageEl.clientWidth, ah = stageEl.clientHeight;
   let w = aw, h = aw / aspect;
   if (h > ah) { h = ah; w = ah * aspect; }
-  setRenderSize(Math.max(50, Math.floor(w)), Math.max(50, Math.floor(h)), Math.min(window.devicePixelRatio || 1, 2), true);
+  setRenderSize(Math.max(50, Math.floor(w)), Math.max(50, Math.floor(h)), Math.min(window.devicePixelRatio || 1, TOUCH ? 1.5 : 2), true);
 }
 new ResizeObserver(resize).observe(stageEl);
 
@@ -455,24 +459,35 @@ const MULTI = {
 function makeDyn(g, px, maxSeg, buckets = 1, layer = 0) {
   const d = { px, maxSeg, layers: [], alpha: new Array(buckets).fill(1) };
   for (let b = 0; b < buckets; b++) {
+    // buffers start small and grow only when a frame needs more lines: tablets (iPad) run out of graphics
+    // memory if every layer reserves its maximum up front, and then the canvas stays blank
+    const cap = Math.min(maxSeg, 1024);
     const geo = new LineSegmentsGeometry();
-    geo.setPositions(new Float32Array(maxSeg * 6));
-    geo.setColors(new Float32Array(maxSeg * 6));
+    geo.setPositions(new Float32Array(cap * 6));
+    geo.setColors(new Float32Array(cap * 6));
     const mat = makeLineMaterial(px);
     mat.vertexColors = true;
     const mesh = new LineSegments2(geo, mat);
     mesh.frustumCulled = false; mesh.visible = false;
     mesh.renderOrder = g.order * 1000 + layer * 40 + (buckets - b);
     g.group.add(mesh);
-    d.layers.push({ mesh, pos: geo.attributes.instanceStart.data.array, col: geo.attributes.instanceColorStart.data.array, n: 0 });
+    d.layers.push({ mesh, pos: geo.attributes.instanceStart.data.array, col: geo.attributes.instanceColorStart.data.array, n: 0, cap });
   }
   g.dyn.push(d);
   return d;
+}
+function growDyn(l, cap) {
+  const geo = l.mesh.geometry, P = new Float32Array(cap * 6), C = new Float32Array(cap * 6);
+  P.set(l.pos); C.set(l.col);
+  geo.dispose(); // free the old graphics buffers before making bigger ones
+  geo.setPositions(P); geo.setColors(C);
+  l.pos = geo.attributes.instanceStart.data.array; l.col = geo.attributes.instanceColorStart.data.array; l.cap = cap;
 }
 function dynBegin(d) { d.layers.forEach(l => { l.n = 0; }); }
 function dynSeg(d, b, a, z, c1, c2 = c1) {
   const l = d.layers[b];
   if (!l || l.n >= d.maxSeg) return;
+  if (l.n >= l.cap) growDyn(l, Math.min(d.maxSeg, l.cap * 2));
   const i = l.n * 6, P = l.pos, C = l.col;
   P[i] = a.x; P[i + 1] = a.y; P[i + 2] = a.z; P[i + 3] = z.x; P[i + 4] = z.y; P[i + 5] = z.z;
   C[i] = c1.r; C[i + 1] = c1.g; C[i + 2] = c1.b; C[i + 3] = c2.r; C[i + 4] = c2.g; C[i + 5] = c2.b;
@@ -1872,6 +1887,16 @@ function updatePlayIcon() {
 function togglePlay() { if (recording) return; playing = !playing; updatePlayIcon(); }
 function replay() { if (recording) return; clock = 0; playing = true; updatePlayIcon(); }
 playBtn.addEventListener('click', togglePlay);
+// show or hide the side panel (for tablets and presenting), and full screen
+const appEl = document.querySelector('.window');
+document.getElementById('panelBtn').addEventListener('click', () => { appEl.classList.toggle('panel-hidden'); });
+document.getElementById('fullBtn').addEventListener('click', () => {
+  const d = document, el = d.documentElement;
+  if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+  else if (el.requestFullscreen || el.webkitRequestFullscreen) (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+  else appEl.classList.add('panel-hidden'); // no full screen here (iPhone): at least give the picture the whole page
+});
+if (TOUCH && innerWidth < 1000) appEl.classList.add('panel-hidden'); // portrait tablet: start with the picture, panel on demand
 document.getElementById('replayBtn').addEventListener('click', replay);
 const CAMS = ['low', 'side', 'orbit', 'fly', 'front'];
 window.addEventListener('keydown', e => {
