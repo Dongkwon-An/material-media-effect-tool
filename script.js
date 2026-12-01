@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import * as BRAND from './brand.js?v=20261201e'; // ?v= makes the browser load fresh copies after an update
-import { I18N } from './i18n.js?v=20261201e';
+import * as BRAND from './brand.js?v=20261202b'; // ?v= makes the browser load fresh copies after an update
+import { I18N } from './i18n.js?v=20261202b';
 
 /* =========================================================
    State
@@ -1988,10 +1988,19 @@ async function exportVideoOffline() {
   const [W, H] = BRAND.EXPORT_SIZES[state.exportSize];
   const fps = 60, total = Math.round(state.exportDuration * fps), big = W * H > 1920 * 1080;
   const bitrate = QUALITY[state.exportQuality].mbps[big ? 1 : 0] * 1e6;
-  const candidates = [{ codec: big ? 'avc1.640033' : 'avc1.640028', mux: 'avc' }, { codec: 'vp09.00.51.08', mux: 'vp9' }];
-  let pick = null;
+  // the encoder is told to keep every frame at a fixed, very fine quality (quantizer mode) instead of aiming at a
+  // bitrate: with a bitrate target it squeezes faint, thin lines into blocks. Otherwise: a constant, high bitrate.
+  const QP = { standard: 22, high: 16, max: 10 }[state.exportQuality] ?? 16;
+  const candidates = [{ codec: big ? 'avc1.640033' : 'avc1.64002A', mux: 'avc' }, { codec: 'vp09.00.51.08', mux: 'vp9' }];
+  let pick = null, cfg = null;
   for (const c of candidates) {
-    try { if ((await VideoEncoder.isConfigSupported({ codec: c.codec, width: W, height: H, bitrate, framerate: fps })).supported) { pick = c; break; } } catch (e) { /* next */ }
+    for (const mode of ['quantizer', 'constant', 'variable']) {
+      const conf = { codec: c.codec, width: W, height: H, framerate: fps, latencyMode: 'quality', bitrateMode: mode };
+      if (mode !== 'quantizer') conf.bitrate = bitrate;
+      if (c.mux === 'avc') conf.avc = { format: 'avc' };
+      try { if ((await VideoEncoder.isConfigSupported(conf)).supported) { pick = c; cfg = conf; break; } } catch (e) { /* next */ }
+    }
+    if (pick) break;
   }
   if (!pick) return false;
   let Muxer, ArrayBufferTarget;
@@ -2006,7 +2015,7 @@ async function exportVideoOffline() {
   const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: pick.mux, width: W, height: H, frameRate: fps }, fastStart: 'in-memory' });
   let failed = null;
   const enc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: e => { failed = e; } });
-  enc.configure({ codec: pick.codec, width: W, height: H, bitrate, framerate: fps, latencyMode: 'quality', bitrateMode: 'variable' });
+  enc.configure(cfg);
   const btn = document.getElementById('exportMp4');
   try {
     // record from the moment on screen, so the motion is there from the first frame (clock 0 can sit before
@@ -2029,7 +2038,9 @@ async function exportVideoOffline() {
         dctx.drawImage(renderer.domElement, 0, 0, W, H);
       }
       const frame = new VideoFrame(down, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
-      enc.encode(frame, { keyFrame: i % (fps * 2) === 0 });
+      const opts = { keyFrame: i % 10 === 0 }; // frequent key frames: faint lines are redrawn cleanly instead of fading into blocks between them
+      if (cfg.bitrateMode === 'quantizer') { if (pick.mux === 'avc') opts.avc = { quantizer: QP }; else opts.vp9 = { quantizer: Math.round(QP * 2.5) }; }
+      enc.encode(frame, opts);
       frame.close();
       if (i % 15 === 0) { if (btn) btn.textContent = `${t('exporting')} ${Math.round((i / total) * 100)}%`; await new Promise(r => setTimeout(r, 0)); }
       while (enc.encodeQueueSize > 8) await new Promise(r => setTimeout(r, 2));
