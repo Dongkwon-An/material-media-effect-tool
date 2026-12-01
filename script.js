@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import * as BRAND from './brand.js?v=20261120f'; // ?v= makes the browser load fresh copies after an update
-import { I18N } from './i18n.js?v=20261120f';
+import * as BRAND from './brand.js?v=20261201a'; // ?v= makes the browser load fresh copies after an update
+import { I18N } from './i18n.js?v=20261201a';
 
 /* =========================================================
    State
@@ -17,7 +17,7 @@ const state = {
   cats: Object.fromEntries(BRAND.CATEGORIES.map(c => [c.id, { ...c.defaults }])),
   bg: BRAND.BACKGROUND,
   camera: 'low', camDist: 1, returnFront: false, panX: 0, panY: 0,
-  exportSize: 'web', exportDuration: 10, exportQuality: 'high', exportLoop: false,
+  exportSize: 'web', exportDuration: 10, exportQuality: 'high', exportLoop: false, speed: 1,
   lang: 'ko',
 };
 { let l = null; try { l = localStorage.getItem('mm-lang'); } catch (e) { /* storage unavailable */ } state.lang = l || ((navigator.language || '').toLowerCase().startsWith('ko') ? 'ko' : 'en'); }
@@ -176,7 +176,7 @@ const MOTION_GROUPS = {
 };
 
 const GLOBAL_SECTIONS = [
-  { key: 'global', desc: 'descGlobal', rows: [{ type: 'palette', label: 'backgroundColor' }] },
+  { key: 'global', desc: 'descGlobal', rows: [{ k: 'speed', type: 'range', label: 'motionSpeed', min: 0.25, max: 3, step: 0.05, unit: '×' }, { type: 'palette', label: 'backgroundColor' }] },
   { key: 'camera', desc: 'descCamera', rows: [
     { k: 'camera', type: 'select', label: 'motionTemplate', opts: [['low', 'low'], ['side', 'side'], ['orbit', 'orbit'], ['fly', 'fly'], ['front', 'front']] },
     { k: 'camDist', type: 'range', label: 'cameraDistance', min: 0.15, max: 2.5, step: 0.05 },
@@ -335,7 +335,7 @@ function setGlobal(k, v) {
   state[k] = v;
   syncSidebar();
   if (k === 'camera') resetView();
-  if (CAMERA_KEYS.has(k) || k === 'exportDuration' || k === 'exportQuality' || k === 'exportLoop') return;
+  if (CAMERA_KEYS.has(k) || k === 'exportDuration' || k === 'exportQuality' || k === 'exportLoop' || k === 'speed') return;
   if (k === 'exportSize') { resize(); rebuild(); }
 }
 function setBackground(hex) { state.bg = hex; canvas.style.background = hex; syncSidebar(); }
@@ -1852,7 +1852,7 @@ function loop(now) {
     // while the view is being turned, motion slows to a faint drift
     const turning = drag.active || Math.abs(drag.vy) + Math.abs(drag.vp) > 0.0005;
     timeScale += ((turning ? 0.1 : 1) - timeScale) * (turning ? 0.2 : 0.04);
-    if (playing) clock += dt * timeScale;
+    if (playing) clock += dt * timeScale * (state.speed ?? 1); // the speed slider: how fast every graphic moves
     camTime += dt * timeScale;
     renderFrame(camTime);
   }
@@ -1963,17 +1963,17 @@ async function exportVideoOffline() {
     const clock0 = clock, cam0 = camTime;
     // loop: over the first moments the picture fades in from where the clip ends, so the last frame
     // runs straight into the first and the video can repeat without a visible cut
-    const Ld = total / fps, F = state.exportLoop ? Math.min(1.5, Ld * 0.25) : 0;
+    const sp = state.speed ?? 1, Ld = total / fps, F = state.exportLoop ? Math.min(1.5, Ld * 0.25) : 0; // the video runs at the chosen speed too
     for (let i = 0; i < total && !failed; i++) {
       const tt = i / fps;
       if (tt < F) {
-        clock = clock0 + tt + Ld; renderFrame(cam0 + tt + Ld);
+        clock = clock0 + (tt + Ld) * sp; renderFrame(cam0 + tt + Ld);
         dctx.globalAlpha = 1; dctx.drawImage(renderer.domElement, 0, 0, W, H);
-        clock = clock0 + tt; renderFrame(cam0 + tt);
+        clock = clock0 + tt * sp; renderFrame(cam0 + tt);
         dctx.globalAlpha = THREE.MathUtils.smootherstep(tt, 0, F); dctx.drawImage(renderer.domElement, 0, 0, W, H);
         dctx.globalAlpha = 1;
       } else {
-        clock = clock0 + tt;
+        clock = clock0 + tt * sp;
         renderFrame(cam0 + tt);
         dctx.drawImage(renderer.domElement, 0, 0, W, H);
       }
