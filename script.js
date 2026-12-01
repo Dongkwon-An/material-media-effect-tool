@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import * as BRAND from './brand.js?v=20261201c'; // ?v= makes the browser load fresh copies after an update
-import { I18N } from './i18n.js?v=20261201c';
+import * as BRAND from './brand.js?v=20261201d'; // ?v= makes the browser load fresh copies after an update
+import { I18N } from './i18n.js?v=20261201d';
 
 /* =========================================================
    State
@@ -1648,9 +1648,33 @@ function colorsFor(u) {
    ========================================================= */
 const drag = { yaw: 0, pitch: 0, ty: 0, tp: 0, vy: 0, vp: 0, active: false, last: null, releasedAt: 0, start: null };
 function resetView() { drag.ty = drag.tp = drag.vy = drag.vp = 0; }
-canvas.addEventListener('pointerdown', e => { drag.active = true; drag.vy = 0; drag.vp = 0; drag.last = [e.clientX, e.clientY]; drag.start = [e.clientX, e.clientY]; drag.yaw0 = drag.ty; drag.pitch0 = drag.tp; canvas.setPointerCapture(e.pointerId); });
+// zoom the graphic only (not the page): pinch with two fingers, trackpad pinch, mouse wheel, or the − / + buttons
+const touches = new Map(); let pinch = null;
+function setZoom(dist) { state.camDist = Math.round(THREE.MathUtils.clamp(dist, 0.15, 2.5) * 100) / 100; syncSidebar(); }
+canvas.addEventListener('pointerdown', e => {
+  touches.set(e.pointerId, [e.clientX, e.clientY]);
+  if (touches.size === 2) { const [a, b] = [...touches.values()]; pinch = { d0: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, z0: state.camDist }; drag.active = false; drag.vy = drag.vp = 0; drag.ty = drag.yaw0; drag.tp = drag.pitch0; try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ } return; }
+  if (touches.size > 2) return;
+});
 canvas.addEventListener('pointermove', e => {
-  if (!drag.active) return;
+  if (!touches.has(e.pointerId)) return;
+  touches.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pinch && touches.size >= 2) { const [a, b] = [...touches.values()]; setZoom(pinch.z0 * pinch.d0 / (Math.hypot(a[0] - b[0], a[1] - b[1]) || 1)); }
+});
+const endTouch = e => { touches.delete(e.pointerId); if (touches.size < 2 && pinch) { pinch = null; drag.start = null; drag.pinched = true; } if (!touches.size) setTimeout(() => { drag.pinched = false; }, 0); };
+canvas.addEventListener('pointerup', endTouch); canvas.addEventListener('pointercancel', endTouch);
+if (!TOUCH) { // Safari on a Mac sends trackpad pinches as gesture events
+  let gz = 1;
+  canvas.addEventListener('gesturestart', e => { e.preventDefault(); gz = state.camDist; });
+  canvas.addEventListener('gesturechange', e => { e.preventDefault(); setZoom(gz / (e.scale || 1)); });
+  canvas.addEventListener('gestureend', e => e.preventDefault());
+}
+document.getElementById('zoomOut').addEventListener('click', () => setZoom(state.camDist * 1.25));
+document.getElementById('zoomIn').addEventListener('click', () => setZoom(state.camDist / 1.25));
+document.getElementById('zoomFit').addEventListener('click', () => { setZoom(state.edit ? (CAT[state.edit].fit ?? 1) : 1); state.panX = 0; state.panY = 0; syncSidebar(); });
+canvas.addEventListener('pointerdown', e => { if (pinch || touches.size > 1) return; drag.active = true; drag.vy = 0; drag.vp = 0; drag.last = [e.clientX, e.clientY]; drag.start = [e.clientX, e.clientY]; drag.yaw0 = drag.ty; drag.pitch0 = drag.tp; try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ } });
+canvas.addEventListener('pointermove', e => {
+  if (!drag.active || pinch) return;
   const dy = -(e.clientX - drag.last[0]) * 0.005, dp = -(e.clientY - drag.last[1]) * 0.005;
   drag.ty += dy; drag.tp = THREE.MathUtils.clamp(drag.tp + dp, -1.2, 1.2);
   drag.vy = drag.vy * 0.5 + dy * 0.5; drag.vp = drag.vp * 0.5 + dp * 0.5; // remembered for the glide after release
@@ -1674,15 +1698,14 @@ function placeAt(clientX, clientY) {
   playing = true; updatePlayIcon();
 }
 canvas.addEventListener('pointerup', e => {
-  const moved = drag.start ? Math.hypot(e.clientX - drag.start[0], e.clientY - drag.start[1]) : 99;
+  const moved = drag.start && !drag.pinched ? Math.hypot(e.clientX - drag.start[0], e.clientY - drag.start[1]) : 99;
   endDrag();
   if (moved < 5) { drag.ty = drag.yaw0; drag.tp = drag.pitch0; drag.vy = drag.vp = 0; placeAt(e.clientX, e.clientY); }
 });
 canvas.addEventListener('pointercancel', endDrag);
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
-  state.camDist = Math.round(THREE.MathUtils.clamp(state.camDist * Math.exp(e.deltaY * 0.0015), 0.15, 2.5) * 100) / 100;
-  syncSidebar();
+  setZoom(state.camDist * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))); // ctrlKey: a trackpad pinch in Chrome
 }, { passive: false });
 
 function orbitPoint(target, yaw, pitch, dist) {
@@ -1904,6 +1927,9 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
   else if (e.key === 'r' || e.key === 'R') replay();
   else if (e.key === 'c' || e.key === 'C') { state.camera = CAMS[(CAMS.indexOf(state.camera) + 1) % CAMS.length]; resetView(); syncSidebar(); }
+  else if (e.key === '+' || e.key === '=') setZoom(state.camDist / 1.25);
+  else if (e.key === '-' || e.key === '_') setZoom(state.camDist * 1.25);
+  else if (e.key === '0') document.getElementById('zoomFit').click();
 });
 
 /* =========================================================

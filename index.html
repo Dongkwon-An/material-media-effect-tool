@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Material Media Effect Tool</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="style.css?v=20261201c">
+<link rel="stylesheet" href="style.css?v=20261201d">
 <script>
 // if the tool cannot start on this browser, say so on the page instead of leaving it blank
 window.addEventListener('error', function (e) {
@@ -34,6 +34,9 @@ window.addEventListener('error', function (e) {
         </button>
         <button type="button" id="replayBtn" class="text-btn" data-i18n="replay">Replay</button>
         <span class="spacer"></span>
+        <button type="button" id="zoomOut" class="icon-btn" aria-label="Zoom out">−</button>
+        <button type="button" id="zoomFit" class="text-btn" data-i18n="zoomFit">Fit</button>
+        <button type="button" id="zoomIn" class="icon-btn" aria-label="Zoom in">+</button>
         <button type="button" id="panelBtn" class="text-btn" data-i18n="panel">Panel</button>
         <button type="button" id="fullBtn" class="text-btn" data-i18n="fullscreen">Full screen</button>
       </div>
@@ -46,6 +49,6 @@ window.addEventListener('error', function (e) {
   </div>
 </div>
 <div class="toast" id="toast" hidden></div>
-<script type="module" src="app.js?v=20261201c"></script>
+<script type="module" src="app.js?v=20261201d"></script>
 </body>
 </html>
