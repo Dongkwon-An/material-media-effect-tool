@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import * as BRAND from './brand.js?v=20261202d'; // ?v= makes the browser load fresh copies after an update
-import { I18N } from './i18n.js?v=20261202d';
+import * as BRAND from './brand.js?v=20261202e'; // ?v= makes the browser load fresh copies after an update
+import { I18N } from './i18n.js?v=20261202e';
 
 /* =========================================================
    State
@@ -1914,14 +1914,12 @@ playBtn.addEventListener('click', togglePlay);
 const appEl = document.querySelector('.window');
 // start over (iPad, for the next visitor): reload the page so every category, setting and camera is back to the beginning
 document.getElementById('resetBtn').addEventListener('click', () => { location.reload(); });
-document.getElementById('panelBtn').addEventListener('click', () => { appEl.classList.toggle('panel-hidden'); });
 document.getElementById('fullBtn').addEventListener('click', () => {
   const d = document, el = d.documentElement;
   if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
   else if (el.requestFullscreen || el.webkitRequestFullscreen) (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
-  else appEl.classList.add('panel-hidden'); // no full screen here (iPhone): at least give the picture the whole page
+  // no full-screen API here (iPhone): nothing to do
 });
-if (TOUCH && innerWidth < 1000) appEl.classList.add('panel-hidden'); // portrait tablet: start with the picture, panel on demand
 document.getElementById('replayBtn').addEventListener('click', replay);
 const CAMS = ['low', 'side', 'orbit', 'fly', 'front'];
 window.addEventListener('keydown', e => {
