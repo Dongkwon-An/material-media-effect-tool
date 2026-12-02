@@ -86,6 +86,7 @@ button { font: inherit; color: inherit; }
   .row { min-height: 32px; }
   .row select { height: 32px; }
   .check { width: 22px; height: 22px; }
+  .cat-list .cat-row { grid-template-columns: 22px 26px minmax(0, 1fr) auto; gap: 14px; } /* the bigger checkbox gets its own room, apart from the colour bar */
   .body { grid-template-columns: 320px minmax(0, 1fr); }
   .keys { display: none; }
   #fullBtn { display: none; } /* iPad: no full-screen button */
