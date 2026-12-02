@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import * as BRAND from './brand.js?v=20261202c'; // ?v= makes the browser load fresh copies after an update
-import { I18N } from './i18n.js?v=20261202c';
+import * as BRAND from './brand.js?v=20261202d'; // ?v= makes the browser load fresh copies after an update
+import { I18N } from './i18n.js?v=20261202d';
 
 /* =========================================================
    State
@@ -1912,6 +1912,8 @@ function replay() { if (recording) return; clock = 0; playing = true; updatePlay
 playBtn.addEventListener('click', togglePlay);
 // show or hide the side panel (for tablets and presenting), and full screen
 const appEl = document.querySelector('.window');
+// start over (iPad, for the next visitor): reload the page so every category, setting and camera is back to the beginning
+document.getElementById('resetBtn').addEventListener('click', () => { location.reload(); });
 document.getElementById('panelBtn').addEventListener('click', () => { appEl.classList.toggle('panel-hidden'); });
 document.getElementById('fullBtn').addEventListener('click', () => {
   const d = document, el = d.documentElement;

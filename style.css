@@ -55,6 +55,7 @@ button { font: inherit; color: inherit; }
 .stage-area { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 10px 14px; gap: 8px; }
 .stage-top { display: flex; gap: 8px; align-items: center; }
 .spacer { flex: 1; }
+#resetBtn { display: none; } /* shown on touch screens (iPad) only */
 .window.panel-hidden .body { grid-template-columns: minmax(0, 1fr); }
 .window.panel-hidden .sidebar { display: none; }
 .window.panel-hidden .keys { display: none; }
@@ -90,6 +91,7 @@ button { font: inherit; color: inherit; }
   .body { grid-template-columns: 320px minmax(0, 1fr); }
   .keys { display: none; }
   #fullBtn { display: none; } /* iPad: no full-screen button */
+  #resetBtn { display: inline-flex; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
